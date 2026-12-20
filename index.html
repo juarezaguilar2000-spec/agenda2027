@@ -1644,6 +1644,37 @@
       margin-bottom: 4px;
     }
 
+    .extra-dates-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .extra-date-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--gold-soft);
+      color: #4f3a12;
+      border: 1px solid #e5d2a3;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .extra-date-chip button {
+      background: none;
+      border: none;
+      color: #7c5210;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
+
     .modal-footer {
       display: flex;
       justify-content: flex-end;
@@ -2341,13 +2372,25 @@
         </div>
         <div class="form-row-2">
           <div class="field">
-            <label for="evDate">Fecha *</label>
+            <label for="evDate">Fecha inicio *</label>
             <input id="evDate" class="input" type="date" required min="2025-01-01" max="2050-12-31" value="2027-01-02" />
           </div>
           <div class="field">
-            <label for="evGroup">Departamento *</label>
-            <select id="evGroup" class="select"></select>
+            <label for="evEndDate">Fecha fin (opcional)</label>
+            <input id="evEndDate" class="input" type="date" min="2025-01-01" max="2050-12-31" />
           </div>
+        </div>
+        <div id="extraDatesWrap" class="field">
+          <label for="extraDateInput">¿Agregar varias fechas más? (opcional)</label>
+          <div class="btn-row" style="align-items:stretch;">
+            <input id="extraDateInput" class="input" type="date" min="2025-01-01" max="2050-12-31" style="flex:1 1 160px;" />
+            <button id="addExtraDateBtn" class="btn btn-outline" type="button">+ Agregar fecha</button>
+          </div>
+          <div id="extraDatesList" class="extra-dates-list"></div>
+        </div>
+        <div class="field">
+          <label for="evGroup">Departamento *</label>
+          <select id="evGroup" class="select"></select>
         </div>
         <div class="form-row-2">
           <div class="field">
@@ -3724,6 +3767,14 @@
           lines.push('DTSTAMP:' + stamp);
           if (allDay) {
             lines.push('DTSTART;VALUE=DATE:' + formatIcsDate(ev.date, ''));
+            if (ev.endDate && ev.endDate > ev.date) {
+              const pe = parseDate(ev.endDate);
+              const nextDay = new Date(pe.y, pe.m, pe.d + 1);
+              const endExclusive = String(nextDay.getFullYear()).padStart(4, '0') + '-' +
+                String(nextDay.getMonth() + 1).padStart(2, '0') + '-' +
+                String(nextDay.getDate()).padStart(2, '0');
+              lines.push('DTEND;VALUE=DATE:' + formatIcsDate(endExclusive, ''));
+            }
           } else {
             lines.push('DTSTART:' + formatIcsDate(ev.date, ev.startTime));
             if (ev.endTime) {
@@ -3858,6 +3909,43 @@
         }
       }
 
+      let modalExtraDates = [];
+
+      function renderExtraDatesChips() {
+        const el = document.getElementById('extraDatesList');
+        if (!el) return;
+        el.innerHTML = modalExtraDates.map(d => {
+          const p = parseDate(d);
+          return `<span class="extra-date-chip">${p.d} ${MONTHS_SHORT[p.m]} ${p.y} <button type="button" data-rm-extra-date="${d}" aria-label="Quitar fecha">&times;</button></span>`;
+        }).join('');
+      }
+
+      function eventCoversDate(ev, dateStr) {
+        if (!ev || !ev.date) return false;
+        const end = (ev.endDate && ev.endDate >= ev.date) ? ev.endDate : ev.date;
+        return dateStr >= ev.date && dateStr <= end;
+      }
+
+      function getDatesInRange(startStr, endStr, limit) {
+        const out = [];
+        const p1 = parseDate(startStr);
+        const p2 = parseDate(endStr && endStr >= startStr ? endStr : startStr);
+        const cur = new Date(p1.y, p1.m, p1.d);
+        const last = new Date(p2.y, p2.m, p2.d);
+        let count = 0;
+        const maxDays = limit || 90;
+        while (cur <= last && count < maxDays) {
+          out.push(
+            String(cur.getFullYear()).padStart(4, '0') + '-' +
+            String(cur.getMonth() + 1).padStart(2, '0') + '-' +
+            String(cur.getDate()).padStart(2, '0')
+          );
+          cur.setDate(cur.getDate() + 1);
+          count++;
+        }
+        return out;
+      }
+
       function getFilteredEvents() {
         const q = state.search.trim().toLowerCase();
         return state.events
@@ -3886,6 +3974,14 @@
         const g = getGroup(ev.group);
         const p = parseDate(ev.date);
         const dow = DAYS_SHORT[getDow(ev.date)];
+        const hasRange = Boolean(ev.endDate && ev.endDate > ev.date);
+        const pe = hasRange ? parseDate(ev.endDate) : null;
+        const dayBadgeText = hasRange
+          ? (p.m === pe.m && p.y === pe.y ? `${p.d}–${pe.d}` : `${p.d}`)
+          : `${p.d}`;
+        const rangeMetaText = hasRange
+          ? `Del ${p.d} ${MONTHS_SHORT[p.m]}${p.y !== pe.y ? ' ' + p.y : ''} al ${pe.d} ${MONTHS_SHORT[pe.m]} ${pe.y}`
+          : '';
         const timeStr = ev.startTime
           ? (ev.endTime ? ev.startTime + ' – ' + ev.endTime : ev.startTime)
           : 'Sin hora definida';
@@ -3894,7 +3990,7 @@
           <article class="event-card" style="border-left-color:${g.color};" data-id="${escapeHtml(ev.id)}">
             <div class="date-badge">
               <div class="date-dow">${dow}</div>
-              <div class="date-day">${p.d}</div>
+              <div class="date-day" style="${hasRange ? 'font-size:0.98rem;' : ''}">${dayBadgeText}</div>
               <div class="date-mon">${MONTHS_SHORT[p.m]} ${p.y}</div>
             </div>
             <div class="event-body">
@@ -3908,6 +4004,10 @@
                 ${(state.cloudUrl && ev.pendingSync) ? '<span class="pending-badge">Pendiente de subir</span>' : ''}
               </div>
               <div class="event-meta">
+                ${rangeMetaText ? `<span class="meta-item" style="color:var(--navy);font-weight:700;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  ${escapeHtml(rangeMetaText)}
+                </span>` : ''}
                 <span class="meta-item">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                   ${escapeHtml(timeStr)}
@@ -4086,11 +4186,14 @@
 
         const dayMap = {};
         state.events.forEach(ev => {
-          const p = parseDate(ev.date);
-          if (p.y === y && p.m === m) {
-            if (!dayMap[ev.date]) dayMap[ev.date] = [];
-            dayMap[ev.date].push(ev);
-          }
+          const dates = getDatesInRange(ev.date, ev.endDate, 120);
+          dates.forEach(dStr => {
+            const p = parseDate(dStr);
+            if (p.y === y && p.m === m) {
+              if (!dayMap[dStr]) dayMap[dStr] = [];
+              dayMap[dStr].push(ev);
+            }
+          });
         });
 
         let html = DAYS_SHORT.map(d => `<div class="cal-dow">${d}</div>`).join('');
@@ -4120,7 +4223,7 @@
         document.getElementById('selectedDayTitle').textContent = `${dow} ${p.d} de ${MONTHS[p.m]} ${p.y}`;
 
         const evs = state.events
-          .filter(ev => ev.date === state.selectedDate)
+          .filter(ev => eventCoversDate(ev, state.selectedDate))
           .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99'));
 
         const el = document.getElementById('selectedDayList');
@@ -4214,6 +4317,11 @@
         document.getElementById('evId').value = isEdit ? eventObj.id : '';
         document.getElementById('evTitle').value = isEdit ? eventObj.title : '';
         document.getElementById('evDate').value = isEdit ? eventObj.date : (defaultDate || state.selectedDate || '2027-01-02');
+        document.getElementById('evEndDate').value = isEdit ? (eventObj.endDate || '') : '';
+        modalExtraDates = [];
+        document.getElementById('extraDateInput').value = '';
+        renderExtraDatesChips();
+        document.getElementById('extraDatesWrap').style.display = isEdit ? 'none' : '';
         const groupSel = document.getElementById('evGroup');
         groupSel.value = targetGroup;
         groupSel.disabled = !state.isAdmin;
@@ -5036,11 +5144,42 @@
         });
 
         // Save event form
+        document.getElementById('addExtraDateBtn').addEventListener('click', () => {
+          const inp = document.getElementById('extraDateInput');
+          const val = inp.value;
+          const mainDate = document.getElementById('evDate').value;
+          if (!val) {
+            showToast('Selecciona primero una fecha adicional', 'error');
+            return;
+          }
+          if (val === mainDate || modalExtraDates.includes(val)) {
+            showToast('Esa fecha ya está seleccionada', 'error');
+            return;
+          }
+          modalExtraDates.push(val);
+          modalExtraDates.sort();
+          inp.value = '';
+          renderExtraDatesChips();
+        });
+        document.getElementById('extraDatesList').addEventListener('click', e => {
+          const btn = e.target.closest('[data-rm-extra-date]');
+          if (!btn) return;
+          const d = btn.dataset.rmExtraDate;
+          modalExtraDates = modalExtraDates.filter(x => x !== d);
+          renderExtraDatesChips();
+        });
+
         document.getElementById('eventForm').addEventListener('submit', e => {
           e.preventDefault();
           const id = document.getElementById('evId').value;
           const title = document.getElementById('evTitle').value.trim();
           const date = document.getElementById('evDate').value;
+          const rawEnd = document.getElementById('evEndDate').value;
+          if (rawEnd && rawEnd < date) {
+            showToast('La fecha fin no puede ser anterior a la fecha de inicio', 'error');
+            return;
+          }
+          const endDate = (rawEnd && rawEnd > date) ? rawEnd : '';
           const group = state.isAdmin ? document.getElementById('evGroup').value : state.userDept;
           if (!canManageGroup(group)) {
             showToast('Solo puedes agregar o editar actividades de tu departamento', 'error');
@@ -5060,6 +5199,7 @@
             id: id || genId(),
             title,
             date,
+            endDate,
             startTime,
             endTime,
             group,
@@ -5077,10 +5217,29 @@
             showToast(navigator.onLine && state.cloudUrl ? 'Actualizado y sincronizando...' : 'Guardado localmente (sin conexión)', 'success');
           } else {
             state.events.push(payload);
+            const extraAdded = [];
+            const nowIso = new Date().toISOString();
+            modalExtraDates.forEach(extraD => {
+              if (extraD && extraD !== date) {
+                state.events.push(Object.assign({}, payload, {
+                  id: genId(),
+                  date: extraD,
+                  endDate: '',
+                  updatedAt: nowIso
+                }));
+                extraAdded.push(extraD);
+              }
+            });
             state.selectedDate = date;
             state.calYear = parseDate(date).y;
             state.calMonth = parseDate(date).m;
-            showToast(navigator.onLine && state.cloudUrl ? 'Agregado y sincronizando...' : 'Guardado en este dispositivo', 'success');
+            const totalCreated = 1 + extraAdded.length;
+            showToast(
+              totalCreated > 1
+                ? `Actividad agregada en ${totalCreated} fechas`
+                : (navigator.onLine && state.cloudUrl ? 'Agregado y sincronizando...' : 'Guardado en este dispositivo'),
+              'success'
+            );
           }
 
           saveEvents();
