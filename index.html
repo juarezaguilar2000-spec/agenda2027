@@ -3919,6 +3919,25 @@
 
       let modalExtraDates = [];
       let modalExtraDepts = [];
+      let modalEditingSiblings = [];
+
+      function findEventSiblings(eventObj) {
+        if (!eventObj) return [];
+        if (eventObj.seriesId) {
+          return state.events.filter(x => x.seriesId === eventObj.seriesId);
+        }
+        const t = (eventObj.title || '').trim().toLowerCase();
+        const ed = eventObj.endDate || '';
+        const st = eventObj.startTime || '';
+        const et = eventObj.endTime || '';
+        return state.events.filter(x =>
+          x.date === eventObj.date &&
+          (x.endDate || '') === ed &&
+          (x.startTime || '') === st &&
+          (x.endTime || '') === et &&
+          (x.title || '').trim().toLowerCase() === t
+        );
+      }
 
       function renderExtraDeptsChips() {
         const el = document.getElementById('extraDeptsList');
@@ -4340,10 +4359,30 @@
         document.getElementById('extraDateInput').value = '';
         renderExtraDatesChips();
         document.getElementById('extraDatesWrap').style.display = isEdit ? 'none' : '';
+        modalEditingSiblings = [];
         modalExtraDepts = [];
+        if (isEdit && state.isAdmin) {
+          const sibs = findEventSiblings(eventObj);
+          modalEditingSiblings = sibs.length ? sibs.slice() : [eventObj];
+          const seen = new Set([eventObj.group]);
+          modalEditingSiblings.forEach(s => {
+            if (s && s.group && !seen.has(s.group)) {
+              seen.add(s.group);
+              modalExtraDepts.push(s.group);
+            }
+          });
+        }
         renderExtraDeptsChips();
         const extraDeptsWrap = document.getElementById('extraDeptsWrap');
-        if (extraDeptsWrap) extraDeptsWrap.style.display = (!isEdit && state.isAdmin) ? '' : 'none';
+        if (extraDeptsWrap) {
+          extraDeptsWrap.style.display = state.isAdmin ? '' : 'none';
+          const lbl = extraDeptsWrap.querySelector('label[for="extraDeptSelect"]');
+          if (lbl) {
+            lbl.textContent = isEdit
+              ? 'Otros departamentos incluidos en esta actividad (agregar o quitar)'
+              : '¿Registrar en otros departamentos también? (opcional)';
+          }
+        }
         const groupSel = document.getElementById('evGroup');
         groupSel.value = targetGroup;
         groupSel.disabled = !state.isAdmin;
@@ -5202,6 +5241,14 @@
           modalExtraDepts.push(val);
           renderExtraDeptsChips();
         });
+        document.getElementById('evGroup').addEventListener('change', () => {
+          const mainGroup = document.getElementById('evGroup').value;
+          if (modalExtraDepts.includes(mainGroup)) {
+            modalExtraDepts = modalExtraDepts.filter(x => x !== mainGroup);
+            renderExtraDeptsChips();
+          }
+        });
+
         document.getElementById('extraDeptsList').addEventListener('click', e => {
           const btn = e.target.closest('[data-rm-extra-dept]');
           if (!btn) return;
@@ -5253,13 +5300,97 @@
           };
 
           if (id) {
-            const idx = state.events.findIndex(x => x.id === id);
-            if (idx !== -1) state.events[idx] = payload;
-            showToast(navigator.onLine && state.cloudUrl ? 'Actualizado y sincronizando...' : 'Guardado localmente (sin conexión)', 'success');
+            const nowIso = new Date().toISOString();
+            const mainIdx = state.events.findIndex(x => x.id === id);
+            const originalEv = mainIdx !== -1 ? state.events[mainIdx] : null;
+            if (!state.isAdmin) {
+              if (mainIdx !== -1) {
+                state.events[mainIdx] = Object.assign({}, payload, {
+                  seriesId: (originalEv && originalEv.seriesId) ? originalEv.seriesId : '',
+                  updatedAt: nowIso
+                });
+              }
+              showToast(navigator.onLine && state.cloudUrl ? 'Actualizado y sincronizando...' : 'Guardado localmente (sin conexión)', 'success');
+            } else {
+              const targetDepts = [group].concat(
+                modalExtraDepts.filter((d, i, arr) => d && d !== group && arr.indexOf(d) === i)
+              );
+              const sibs = modalEditingSiblings.length ? modalEditingSiblings : (originalEv ? [originalEv] : []);
+              const existingSeries = (originalEv && originalEv.seriesId) || (sibs.find(s => s && s.seriesId) || {}).seriesId || '';
+              const seriesId = existingSeries || (targetDepts.length > 1 ? ('ser_' + genId()) : '');
+
+              // Update main event record in place
+              if (mainIdx !== -1) {
+                state.events[mainIdx] = Object.assign({}, payload, {
+                  id,
+                  group,
+                  seriesId,
+                  updatedAt: nowIso
+                });
+              }
+
+              // Track other sibling records by department
+              const usedIds = new Set([id]);
+              const availByDept = new Map();
+              sibs.forEach(s => {
+                if (!s || !s.id || s.id === id) return;
+                if (!availByDept.has(s.group)) availByDept.set(s.group, []);
+                availByDept.get(s.group).push(s);
+              });
+
+              let addedCount = 0;
+              let removedCount = 0;
+
+              targetDepts.slice(1).forEach(deptId => {
+                const list = availByDept.get(deptId) || [];
+                const match = list.shift();
+                if (match) {
+                  usedIds.add(match.id);
+                  const sIdx = state.events.findIndex(x => x.id === match.id);
+                  if (sIdx !== -1) {
+                    state.events[sIdx] = Object.assign({}, payload, {
+                      id: match.id,
+                      group: deptId,
+                      seriesId,
+                      updatedAt: nowIso
+                    });
+                  }
+                } else {
+                  const newId = genId();
+                  usedIds.add(newId);
+                  state.events.push(Object.assign({}, payload, {
+                    id: newId,
+                    group: deptId,
+                    seriesId,
+                    updatedAt: nowIso
+                  }));
+                  addedCount++;
+                }
+              });
+
+              // Remove any sibling records no longer included (with tombstone for cloud sync)
+              sibs.forEach(s => {
+                if (s && s.id && !usedIds.has(s.id)) {
+                  state.events = state.events.filter(x => x.id !== s.id);
+                  state.deleted[s.id] = nowIso;
+                  removedCount++;
+                }
+              });
+
+              modalEditingSiblings = [];
+              let msg = navigator.onLine && state.cloudUrl ? 'Actualizado y sincronizando...' : 'Guardado localmente (sin conexión)';
+              if (targetDepts.length > 1 || addedCount > 0 || removedCount > 0) {
+                const parts = [];
+                if (addedCount > 0) parts.push(`+${addedCount} agregado${addedCount === 1 ? '' : 's'}`);
+                if (removedCount > 0) parts.push(`-${removedCount} quitado${removedCount === 1 ? '' : 's'}`);
+                msg = `Actividad actualizada en ${targetDepts.length} departamento${targetDepts.length === 1 ? '' : 's'}` + (parts.length ? ` (${parts.join(', ')})` : '');
+              }
+              showToast(msg, 'success');
+            }
           } else {
             const nowIso = new Date().toISOString();
             const targetDepts = [group].concat(
-              state.isAdmin ? modalExtraDepts.filter(d => d && d !== group) : []
+              state.isAdmin ? modalExtraDepts.filter((d, i, arr) => d && d !== group && arr.indexOf(d) === i) : []
             );
             const targetDates = [
               { date, endDate }
@@ -5268,12 +5399,14 @@
             );
             let totalCreated = 0;
             targetDates.forEach((dt, dIdx) => {
+              const dateSeriesId = targetDepts.length > 1 ? ('ser_' + genId()) : '';
               targetDepts.forEach((deptId, gIdx) => {
                 state.events.push(Object.assign({}, payload, {
                   id: (dIdx === 0 && gIdx === 0) ? payload.id : genId(),
                   date: dt.date,
                   endDate: dt.endDate,
                   group: deptId,
+                  seriesId: dateSeriesId,
                   updatedAt: nowIso
                 }));
                 totalCreated++;
