@@ -1864,7 +1864,7 @@
       </button>
       <button class="desktop-tab" data-view="calendar" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        Calendario 2027
+        Calendario
       </button>
       <button class="desktop-tab" data-view="sync" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
@@ -1894,9 +1894,20 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input id="searchInput" class="input" type="search" placeholder="Buscar actividad, departamento, responsable o lugar..." />
           </div>
-          <select id="monthFilter" class="select month-select" aria-label="Filtrar por mes">
-            <option value="all">Todos los meses (2027)</option>
+          <select id="yearFilter" class="select" style="flex:0 1 130px;" aria-label="Filtrar por año">
+            <option value="all">Todos los años</option>
           </select>
+          <select id="monthFilter" class="select month-select" aria-label="Filtrar por mes">
+            <option value="all">Todos los meses</option>
+          </select>
+          <button id="notifyToggleBtn" class="btn btn-outline" type="button" title="Activar notificaciones y recordatorios">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Alertas
+          </button>
+          <button id="exportAllIcsBtn" class="btn btn-outline" type="button" title="Agregar toda la agenda al calendario del teléfono">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            .ICS
+          </button>
           <button id="printBtn" class="btn btn-outline" type="button" title="Imprimir o guardar en PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             Imprimir
@@ -1992,6 +2003,20 @@
               <li>Cada vez que alguien agregue una actividad sin internet quedará en cola y se subirá al detectar conexión o al pulsar <strong>Sincronizar ahora</strong>.</li>
             </ol>
           </details>
+        </div>
+
+        <div class="card full-span">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Notificaciones y recordatorios en el dispositivo
+          </h3>
+          <p>Activa las <strong>alertas del navegador</strong> para recibir avisos días o meses antes cuando abras la agenda. Para que tu teléfono te notifique <strong>incluso con la aplicación cerrada y sin internet</strong>, toca el botón <strong>Calendario (.ics)</strong> en cualquier actividad (o exporta toda la agenda abajo) y agrégala al calendario nativo de tu Android o iPhone.</p>
+          <div class="btn-row">
+            <button id="syncEnableNotifyBtn" class="btn btn-primary" type="button">Activar notificaciones</button>
+            <button id="syncCheckRemindersBtn" class="btn btn-outline" type="button">Revisar recordatorios ahora</button>
+            <button id="syncExportIcsBtn" class="btn btn-gold" type="button">Exportar todo a Calendario (.ics)</button>
+          </div>
+          <p id="notifyStatusLabel" style="margin:10px 0 0;font-size:0.78rem;color:var(--text-muted);"></p>
         </div>
 
         <div class="card">
@@ -2246,7 +2271,7 @@
           <div id="statsByGroup" class="bar-list"></div>
         </div>
         <div class="card">
-          <h3>Actividades por mes (2027)</h3>
+          <h3>Actividades por mes</h3>
           <div id="statsByMonth" class="bar-list"></div>
         </div>
       </div>
@@ -2307,7 +2332,7 @@
         <div class="form-row-2">
           <div class="field">
             <label for="evDate">Fecha *</label>
-            <input id="evDate" class="input" type="date" required min="2027-01-01" max="2027-12-31" value="2027-01-02" />
+            <input id="evDate" class="input" type="date" required min="2025-01-01" max="2050-12-31" value="2027-01-02" />
           </div>
           <div class="field">
             <label for="evGroup">Departamento *</label>
@@ -2333,6 +2358,20 @@
             <label for="evLocation">Lugar</label>
             <input id="evLocation" class="input" type="text" placeholder="Ej. Templo principal" />
           </div>
+        </div>
+        <div class="field">
+          <label for="evReminder">Recordatorio / Notificación previa</label>
+          <select id="evReminder" class="select">
+            <option value="">Sin recordatorio</option>
+            <option value="0d">El mismo día</option>
+            <option value="1d">1 día antes</option>
+            <option value="3d">3 días antes</option>
+            <option value="7d">1 semana antes</option>
+            <option value="14d">2 semanas antes</option>
+            <option value="30d">1 mes antes</option>
+            <option value="60d">2 meses antes</option>
+            <option value="90d">3 meses antes</option>
+          </select>
         </div>
         <div class="field">
           <label for="evNotes">Notas / Detalles</label>
@@ -2811,9 +2850,11 @@
         isSyncing: false,
         activeView: 'agenda',
         search: '',
+        yearFilter: 'all',
         monthFilter: 'all',
         groupFilter: 'all',
         selectedDeptId: null,
+        calYear: 2027,
         calMonth: 0,
         selectedDate: '2027-01-02'
       };
@@ -3540,11 +3581,187 @@
       }
 
       // Filtering & Sorting
+      const REMINDER_LABELS = {
+        '0d': 'El mismo día',
+        '1d': '1 día antes',
+        '3d': '3 días antes',
+        '7d': '1 semana antes',
+        '14d': '2 semanas antes',
+        '30d': '1 mes antes',
+        '60d': '2 meses antes',
+        '90d': '3 meses antes'
+      };
+      const REMINDER_DAYS = {
+        '0d': 0, '1d': 1, '3d': 3, '7d': 7, '14d': 14, '30d': 30, '60d': 60, '90d': 90
+      };
+      const NOTIFIED_KEY = 'agenda_el_porvenir_2027_notified';
+
+      function getAvailableYears() {
+        const set = new Set([2026, 2027, 2028, 2029, 2030, state.calYear]);
+        state.events.forEach(ev => {
+          const y = parseDate(ev.date).y;
+          if (y >= 2025 && y <= 2050) set.add(y);
+        });
+        return Array.from(set).sort((a, b) => a - b);
+      }
+
+      function populateYearFilter() {
+        const sel = document.getElementById('yearFilter');
+        if (!sel) return;
+        const years = getAvailableYears();
+        const prev = state.yearFilter;
+        sel.innerHTML = `<option value="all">Todos los años</option>` +
+          years.map(y => `<option value="${y}">${y}</option>`).join('');
+        sel.value = (prev === 'all' || years.includes(Number(prev))) ? prev : 'all';
+      }
+
+      function formatIcsDate(dateStr, timeStr) {
+        const p = parseDate(dateStr);
+        const y = String(p.y).padStart(4, '0');
+        const m = String(p.m + 1).padStart(2, '0');
+        const d = String(p.d).padStart(2, '0');
+        if (!timeStr) return `${y}${m}${d}`;
+        const tp = timeStr.split(':');
+        return `${y}${m}${d}T${String(tp[0] || '09').padStart(2, '0')}${String(tp[1] || '00').padStart(2, '0')}00`;
+      }
+
+      function escapeIcsText(s) {
+        return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+      }
+
+      function downloadIcsForEvents(eventsArr, filename) {
+        if (!eventsArr || eventsArr.length === 0) {
+          showToast('No hay actividades para exportar', 'error');
+          return;
+        }
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Iglesia Central El Porvenir//Agenda Local//ES',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH'
+        ];
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        eventsArr.forEach(ev => {
+          const g = getGroup(ev.group);
+          const allDay = !ev.startTime;
+          lines.push('BEGIN:VEVENT');
+          lines.push('UID:' + (ev.id || genId()) + '@elporvenir.local');
+          lines.push('DTSTAMP:' + stamp);
+          if (allDay) {
+            lines.push('DTSTART;VALUE=DATE:' + formatIcsDate(ev.date, ''));
+          } else {
+            lines.push('DTSTART:' + formatIcsDate(ev.date, ev.startTime));
+            if (ev.endTime) {
+              lines.push('DTEND:' + formatIcsDate(ev.date, ev.endTime));
+            }
+          }
+          lines.push('SUMMARY:' + escapeIcsText(ev.title + ' (' + g.name + ')'));
+          if (ev.location) lines.push('LOCATION:' + escapeIcsText(ev.location));
+          const desc = [ev.owner ? 'Responsable: ' + ev.owner : '', ev.notes || ''].filter(Boolean).join('\n');
+          if (desc) lines.push('DESCRIPTION:' + escapeIcsText(desc));
+
+          // Always add a native VALARM based on chosen reminder (or 1 day before by default)
+          const rKey = (ev.reminder && REMINDER_DAYS.hasOwnProperty(ev.reminder)) ? ev.reminder : '1d';
+          const days = REMINDER_DAYS[rKey];
+          const trigger = days === 0 ? '-PT1H' : `-P${days}D`;
+          lines.push('BEGIN:VALARM');
+          lines.push('ACTION:DISPLAY');
+          lines.push('DESCRIPTION:' + escapeIcsText('Recordatorio: ' + ev.title));
+          lines.push('TRIGGER:' + trigger);
+          lines.push('END:VALARM');
+          lines.push('END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || 'agenda-el-porvenir.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Archivo .ics descargado: ábrelo para guardarlo con alertas en tu teléfono', 'success');
+      }
+
+      function updateNotifyStatus() {
+        const el = document.getElementById('notifyStatusLabel');
+        if (!el) return;
+        if (typeof Notification === 'undefined') {
+          el.textContent = 'Este navegador no soporta alertas web directas; usa el botón "Exportar a Calendario (.ics)" para alertas en el teléfono.';
+        } else if (Notification.permission === 'granted') {
+          el.textContent = 'Alertas del navegador activadas. La aplicación revisará tus recordatorios automáticamente.';
+        } else if (Notification.permission === 'denied') {
+          el.textContent = 'Alertas bloqueadas en el navegador. Actívalas en los ajustes del navegador o usa el archivo .ics.';
+        } else {
+          el.textContent = 'Alertas pendientes de activar. Toca "Activar notificaciones".';
+        }
+      }
+
+      function requestNotifications() {
+        if (typeof Notification === 'undefined') {
+          showToast('Usa el botón .ICS para recibir alertas en el calendario del teléfono', 'error');
+          return;
+        }
+        Notification.requestPermission().then(perm => {
+          updateNotifyStatus();
+          if (perm === 'granted') {
+            showToast('Notificaciones activadas', 'success');
+            checkReminders(true);
+          } else {
+            showToast('Permiso no concedido; puedes usar el botón .ICS', 'error');
+          }
+        }).catch(() => {});
+      }
+
+      function checkReminders(showEmptyToast) {
+        const now = new Date();
+        const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        let notified = {};
+        try { notified = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '{}'); } catch (e) {}
+        let dueCount = 0;
+
+        state.events.forEach(ev => {
+          if (!ev || !ev.reminder || !REMINDER_DAYS.hasOwnProperty(ev.reminder)) return;
+          const p = parseDate(ev.date);
+          const evMs = new Date(p.y, p.m, p.d).getTime();
+          const diffDays = Math.round((evMs - todayMs) / 86400000);
+          const lead = REMINDER_DAYS[ev.reminder];
+          const key = `${ev.id}_${ev.reminder}_${ev.date}`;
+          if (diffDays >= 0 && diffDays <= lead) {
+            dueCount++;
+            if (!notified[key]) {
+              const g = getGroup(ev.group);
+              const when = diffDays === 0 ? 'hoy' : (diffDays === 1 ? 'mañana' : `en ${diffDays} días`);
+              const body = `${ev.title} (${g.name}) es ${when} (${p.d} ${MONTHS_SHORT[p.m]} ${p.y}).`;
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                try {
+                  new Notification(state.appConfig.title || 'Agenda local', { body });
+                } catch (e) {}
+              } else {
+                showToast('Recordatorio: ' + body, 'success');
+              }
+              notified[key] = new Date().toISOString();
+            }
+          }
+        });
+
+        try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified)); } catch (e) {}
+        if (showEmptyToast) {
+          showToast(dueCount ? `${dueCount} recordatorio(s) próximo(s)` : 'No hay recordatorios pendientes para hoy', dueCount ? 'success' : '');
+        }
+      }
+
       function getFilteredEvents() {
         const q = state.search.trim().toLowerCase();
         return state.events
           .filter(ev => {
             if (state.groupFilter !== 'all' && ev.group !== state.groupFilter) return false;
+            if (state.yearFilter !== 'all') {
+              if (String(parseDate(ev.date).y) !== state.yearFilter) return false;
+            }
             if (state.monthFilter !== 'all') {
               if (String(parseDate(ev.date).m) !== state.monthFilter) return false;
             }
@@ -3574,7 +3791,7 @@
             <div class="date-badge">
               <div class="date-dow">${dow}</div>
               <div class="date-day">${p.d}</div>
-              <div class="date-mon">${MONTHS_SHORT[p.m]}</div>
+              <div class="date-mon">${MONTHS_SHORT[p.m]} ${p.y}</div>
             </div>
             <div class="event-body">
               <div class="event-top">
@@ -3583,6 +3800,7 @@
                   <span class="group-badge-logo">${getDeptLogoHtml(g)}</span>
                   ${escapeHtml(g.name)}
                 </span>
+                ${ev.reminder && REMINDER_LABELS[ev.reminder] ? `<span class="pending-badge" style="background:#e0f2fe;color:#0369a1;">🔔 ${escapeHtml(REMINDER_LABELS[ev.reminder])}</span>` : ''}
                 ${(state.cloudUrl && ev.pendingSync) ? '<span class="pending-badge">Pendiente de subir</span>' : ''}
               </div>
               <div class="event-meta">
@@ -3602,6 +3820,9 @@
               ${ev.notes ? `<p class="event-notes">${escapeHtml(ev.notes)}</p>` : ''}
             </div>
             <div class="event-actions">
+              <button class="btn-icon" type="button" data-action="ics" data-id="${escapeHtml(ev.id)}" title="Agregar al calendario del teléfono con alerta" aria-label="Agregar al calendario">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </button>
               ${canManageGroup(ev.group) ? `
               <button class="btn-icon edit-btn" type="button" data-action="edit" data-id="${escapeHtml(ev.id)}" title="Editar actividad" aria-label="Editar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -3641,20 +3862,21 @@
 
         const byMonth = {};
         list.forEach(ev => {
-          const m = parseDate(ev.date).m;
-          if (!byMonth[m]) byMonth[m] = [];
-          byMonth[m].push(ev);
+          const p = parseDate(ev.date);
+          const key = p.y + '-' + String(p.m).padStart(2, '0');
+          if (!byMonth[key]) byMonth[key] = { y: p.y, m: p.m, items: [] };
+          byMonth[key].items.push(ev);
         });
 
-        const monthKeys = Object.keys(byMonth).map(Number).sort((a, b) => a - b);
-        container.innerHTML = monthKeys.map(m => {
-          const items = byMonth[m];
+        const monthKeys = Object.keys(byMonth).sort();
+        container.innerHTML = monthKeys.map(k => {
+          const grp = byMonth[k];
           return `
             <div class="month-group">
               <div class="month-header">
-                <h3 class="month-title">${MONTHS[m]} 2027 <span class="month-count">${items.length}</span></h3>
+                <h3 class="month-title">${MONTHS[grp.m]} ${grp.y} <span class="month-count">${grp.items.length}</span></h3>
               </div>
-              <div class="event-list">${items.map(renderEventCard).join('')}</div>
+              <div class="event-list">${grp.items.map(renderEventCard).join('')}</div>
             </div>
           `;
         }).join('');
@@ -3734,16 +3956,17 @@
           } else {
             const byMonth = {};
             evs.forEach(ev => {
-              const m = parseDate(ev.date).m;
-              if (!byMonth[m]) byMonth[m] = [];
-              byMonth[m].push(ev);
+              const p = parseDate(ev.date);
+              const key = p.y + '-' + String(p.m).padStart(2, '0');
+              if (!byMonth[key]) byMonth[key] = { y: p.y, m: p.m, items: [] };
+              byMonth[key].items.push(ev);
             });
-            listEl.innerHTML = Object.keys(byMonth).map(Number).sort((a, b) => a - b).map(m => `
+            listEl.innerHTML = Object.keys(byMonth).sort().map(k => `
               <div class="month-group">
                 <div class="month-header">
-                  <h3 class="month-title">${MONTHS[m]} 2027 <span class="month-count">${byMonth[m].length}</span></h3>
+                  <h3 class="month-title">${MONTHS[byMonth[k].m]} ${byMonth[k].y} <span class="month-count">${byMonth[k].items.length}</span></h3>
                 </div>
-                <div class="event-list">${byMonth[m].map(renderEventCard).join('')}</div>
+                <div class="event-list">${byMonth[k].items.map(renderEventCard).join('')}</div>
               </div>
             `).join('');
           }
@@ -3751,15 +3974,16 @@
       }
 
       function renderCalendar() {
+        const y = state.calYear;
         const m = state.calMonth;
-        document.getElementById('calMonthTitle').textContent = MONTHS[m] + ' 2027';
-        const firstDay = new Date(2027, m, 1).getDay();
-        const daysInMonth = new Date(2027, m + 1, 0).getDate();
+        document.getElementById('calMonthTitle').textContent = MONTHS[m] + ' ' + y;
+        const firstDay = new Date(y, m, 1).getDay();
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
 
         const dayMap = {};
         state.events.forEach(ev => {
           const p = parseDate(ev.date);
-          if (p.y === 2027 && p.m === m) {
+          if (p.y === y && p.m === m) {
             if (!dayMap[ev.date]) dayMap[ev.date] = [];
             dayMap[ev.date].push(ev);
           }
@@ -3769,7 +3993,7 @@
         for (let i = 0; i < firstDay; i++) html += '<div class="cal-cell empty"></div>';
 
         for (let d = 1; d <= daysInMonth; d++) {
-          const dateStr = '2027-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+          const dateStr = String(y).padStart(4, '0') + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
           const evs = dayMap[dateStr] || [];
           const isSelected = state.selectedDate === dateStr;
           const dots = evs.slice(0, 4).map(ev => `<span class="cal-dot" style="background:${getGroup(ev.group).color};"></span>`).join('');
@@ -3789,7 +4013,7 @@
       function renderSelectedDay() {
         const p = parseDate(state.selectedDate);
         const dow = DAYS_SHORT[getDow(state.selectedDate)];
-        document.getElementById('selectedDayTitle').textContent = `${dow} ${p.d} de ${MONTHS[p.m]} 2027`;
+        document.getElementById('selectedDayTitle').textContent = `${dow} ${p.d} de ${MONTHS[p.m]} ${p.y}`;
 
         const evs = state.events
           .filter(ev => ev.date === state.selectedDate)
@@ -3808,7 +4032,7 @@
         const owners = new Set(state.events.map(ev => (ev.owner || '').trim()).filter(Boolean)).size;
 
         document.getElementById('kpiGrid').innerHTML = `
-          <div class="kpi-card"><div class="kpi-label">Total 2027</div><div class="kpi-val">${total}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total actividades</div><div class="kpi-val">${total}</div></div>
           <div class="kpi-card"><div class="kpi-label">Meses con agenda</div><div class="kpi-val">${activeMonths}/12</div></div>
           <div class="kpi-card"><div class="kpi-label">Deptos. activos</div><div class="kpi-val">${activeGroups}/${GROUPS.length}</div></div>
           <div class="kpi-card"><div class="kpi-label">Responsables</div><div class="kpi-val">${owners}</div></div>
@@ -3844,11 +4068,13 @@
       }
 
       function renderAll() {
+        populateYearFilter();
         renderAgenda();
         renderDepartments();
         renderCalendar();
         renderStats();
         applyAppConfig();
+      checkReminders(false);
         renderUsersAdmin();
         renderDeptsAdmin();
         renderGroupChips();
@@ -3891,6 +4117,7 @@
         document.getElementById('evEnd').value = isEdit ? (eventObj.endTime || '') : '';
         document.getElementById('evOwner').value = isEdit ? (eventObj.owner || '') : state.userName;
         document.getElementById('evLocation').value = isEdit ? (eventObj.location || '') : '';
+        document.getElementById('evReminder').value = isEdit ? (eventObj.reminder || '') : '1d';
         document.getElementById('evNotes').value = isEdit ? (eventObj.notes || '') : '';
         document.getElementById('eventModal').classList.add('open');
         setTimeout(() => document.getElementById('evTitle').focus(), 50);
@@ -4511,7 +4738,7 @@
         MONTHS.forEach((name, idx) => {
           const opt = document.createElement('option');
           opt.value = String(idx);
-          opt.textContent = name + ' 2027';
+          opt.textContent = name;
           monthSel.appendChild(opt);
         });
 
@@ -4563,10 +4790,21 @@
           state.search = e.target.value;
           renderAgenda();
         });
+        document.getElementById('yearFilter').addEventListener('change', e => {
+          state.yearFilter = e.target.value;
+          if (e.target.value !== 'all') state.calYear = Number(e.target.value);
+          renderAgenda();
+        });
         monthSel.addEventListener('change', e => {
           state.monthFilter = e.target.value;
           renderAgenda();
         });
+        document.getElementById('notifyToggleBtn').addEventListener('click', requestNotifications);
+        document.getElementById('syncEnableNotifyBtn').addEventListener('click', requestNotifications);
+        document.getElementById('syncCheckRemindersBtn').addEventListener('click', () => checkReminders(true));
+        document.getElementById('exportAllIcsBtn').addEventListener('click', () => downloadIcsForEvents(getFilteredEvents(), 'agenda-el-porvenir.ics'));
+        document.getElementById('syncExportIcsBtn').addEventListener('click', () => downloadIcsForEvents(state.events, 'agenda-el-porvenir-completa.ics'));
+        updateNotifyStatus();
         document.getElementById('printBtn').addEventListener('click', () => window.print());
 
         // Profile & Registration
@@ -4708,6 +4946,7 @@
           const endTime = document.getElementById('evEnd').value;
           const owner = document.getElementById('evOwner').value.trim();
           const location = document.getElementById('evLocation').value.trim();
+          const reminder = document.getElementById('evReminder').value;
           const notes = document.getElementById('evNotes').value.trim();
 
           if (!title || !date) return;
@@ -4722,6 +4961,7 @@
             group,
             owner,
             location,
+            reminder,
             notes,
             updatedAt: new Date().toISOString(),
             pendingSync: true
@@ -4734,6 +4974,7 @@
           } else {
             state.events.push(payload);
             state.selectedDate = date;
+            state.calYear = parseDate(date).y;
             state.calMonth = parseDate(date).m;
             showToast(navigator.onLine && state.cloudUrl ? 'Agregado y sincronizando...' : 'Guardado en este dispositivo', 'success');
           }
@@ -4754,6 +4995,10 @@
           const id = btn.dataset.id;
           const ev = state.events.find(x => x.id === id);
           if (!ev) return;
+          if (btn.dataset.action === 'ics') {
+            downloadIcsForEvents([ev], 'actividad-' + (ev.date || 'agenda') + '.ics');
+            return;
+          }
           if (!canManageGroup(ev.group)) {
             showToast('Solo lectura: esta actividad es de otro departamento', 'error');
             return;
@@ -4776,12 +5021,24 @@
           }
         });
 
-        // Calendar navigation
+        // Calendar navigation across multiple years
         document.getElementById('prevMonthBtn').addEventListener('click', () => {
-          if (state.calMonth > 0) { state.calMonth--; renderCalendar(); }
+          if (state.calMonth > 0) {
+            state.calMonth--;
+          } else if (state.calYear > 2025) {
+            state.calYear--;
+            state.calMonth = 11;
+          }
+          renderCalendar();
         });
         document.getElementById('nextMonthBtn').addEventListener('click', () => {
-          if (state.calMonth < 11) { state.calMonth++; renderCalendar(); }
+          if (state.calMonth < 11) {
+            state.calMonth++;
+          } else if (state.calYear < 2050) {
+            state.calYear++;
+            state.calMonth = 0;
+          }
+          renderCalendar();
         });
         document.getElementById('calGrid').addEventListener('click', e => {
           const cell = e.target.closest('[data-date]');
