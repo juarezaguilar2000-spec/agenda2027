@@ -2389,8 +2389,16 @@
           <div id="extraDatesList" class="extra-dates-list"></div>
         </div>
         <div class="field">
-          <label for="evGroup">Departamento *</label>
+          <label for="evGroup">Departamento principal *</label>
           <select id="evGroup" class="select"></select>
+        </div>
+        <div id="extraDeptsWrap" class="field">
+          <label for="extraDeptSelect">¿Registrar en otros departamentos también? (opcional)</label>
+          <div class="btn-row" style="align-items:stretch;">
+            <select id="extraDeptSelect" class="select" style="flex:1 1 180px;"></select>
+            <button id="addExtraDeptBtn" class="btn btn-outline" type="button">+ Agregar</button>
+          </div>
+          <div id="extraDeptsList" class="extra-dates-list"></div>
         </div>
         <div class="form-row-2">
           <div class="field">
@@ -3231,7 +3239,7 @@
       }
 
       function populateGroupSelects() {
-        ['evGroup', 'regDept', 'profileDeptSelect', 'authRegDept', 'auDept'].forEach(selId => {
+        ['evGroup', 'extraDeptSelect', 'regDept', 'profileDeptSelect', 'authRegDept', 'auDept'].forEach(selId => {
           const sel = document.getElementById(selId);
           if (!sel) return;
           const prev = sel.value;
@@ -3910,6 +3918,16 @@
       }
 
       let modalExtraDates = [];
+      let modalExtraDepts = [];
+
+      function renderExtraDeptsChips() {
+        const el = document.getElementById('extraDeptsList');
+        if (!el) return;
+        el.innerHTML = modalExtraDepts.map(gid => {
+          const g = getGroup(gid);
+          return `<span class="extra-date-chip" style="background:${g.soft};color:${g.color};border-color:${g.color}44;">${escapeHtml(g.name)} <button type="button" data-rm-extra-dept="${escapeHtml(gid)}" style="color:${g.color};" aria-label="Quitar departamento">&times;</button></span>`;
+        }).join('');
+      }
 
       function renderExtraDatesChips() {
         const el = document.getElementById('extraDatesList');
@@ -4322,6 +4340,10 @@
         document.getElementById('extraDateInput').value = '';
         renderExtraDatesChips();
         document.getElementById('extraDatesWrap').style.display = isEdit ? 'none' : '';
+        modalExtraDepts = [];
+        renderExtraDeptsChips();
+        const extraDeptsWrap = document.getElementById('extraDeptsWrap');
+        if (extraDeptsWrap) extraDeptsWrap.style.display = (!isEdit && state.isAdmin) ? '' : 'none';
         const groupSel = document.getElementById('evGroup');
         groupSel.value = targetGroup;
         groupSel.disabled = !state.isAdmin;
@@ -5169,6 +5191,25 @@
           renderExtraDatesChips();
         });
 
+        document.getElementById('addExtraDeptBtn').addEventListener('click', () => {
+          const val = document.getElementById('extraDeptSelect').value;
+          const mainGroup = document.getElementById('evGroup').value;
+          if (!val) return;
+          if (val === mainGroup || modalExtraDepts.includes(val)) {
+            showToast('Ese departamento ya está seleccionado', 'error');
+            return;
+          }
+          modalExtraDepts.push(val);
+          renderExtraDeptsChips();
+        });
+        document.getElementById('extraDeptsList').addEventListener('click', e => {
+          const btn = e.target.closest('[data-rm-extra-dept]');
+          if (!btn) return;
+          const gid = btn.dataset.rmExtraDept;
+          modalExtraDepts = modalExtraDepts.filter(x => x !== gid);
+          renderExtraDeptsChips();
+        });
+
         document.getElementById('eventForm').addEventListener('submit', e => {
           e.preventDefault();
           const id = document.getElementById('evId').value;
@@ -5216,30 +5257,40 @@
             if (idx !== -1) state.events[idx] = payload;
             showToast(navigator.onLine && state.cloudUrl ? 'Actualizado y sincronizando...' : 'Guardado localmente (sin conexión)', 'success');
           } else {
-            state.events.push(payload);
-            const extraAdded = [];
             const nowIso = new Date().toISOString();
-            modalExtraDates.forEach(extraD => {
-              if (extraD && extraD !== date) {
+            const targetDepts = [group].concat(
+              state.isAdmin ? modalExtraDepts.filter(d => d && d !== group) : []
+            );
+            const targetDates = [
+              { date, endDate }
+            ].concat(
+              modalExtraDates.filter(d => d && d !== date).map(d => ({ date: d, endDate: '' }))
+            );
+            let totalCreated = 0;
+            targetDates.forEach((dt, dIdx) => {
+              targetDepts.forEach((deptId, gIdx) => {
                 state.events.push(Object.assign({}, payload, {
-                  id: genId(),
-                  date: extraD,
-                  endDate: '',
+                  id: (dIdx === 0 && gIdx === 0) ? payload.id : genId(),
+                  date: dt.date,
+                  endDate: dt.endDate,
+                  group: deptId,
                   updatedAt: nowIso
                 }));
-                extraAdded.push(extraD);
-              }
+                totalCreated++;
+              });
             });
             state.selectedDate = date;
             state.calYear = parseDate(date).y;
             state.calMonth = parseDate(date).m;
-            const totalCreated = 1 + extraAdded.length;
-            showToast(
-              totalCreated > 1
-                ? `Actividad agregada en ${totalCreated} fechas`
-                : (navigator.onLine && state.cloudUrl ? 'Agregado y sincronizando...' : 'Guardado en este dispositivo'),
-              'success'
-            );
+            let msg = navigator.onLine && state.cloudUrl ? 'Agregado y sincronizando...' : 'Guardado en este dispositivo';
+            if (targetDepts.length > 1 && targetDates.length > 1) {
+              msg = `Registrada en ${targetDepts.length} departamentos y ${targetDates.length} fechas (${totalCreated} registros)`;
+            } else if (targetDepts.length > 1) {
+              msg = `Actividad registrada en ${targetDepts.length} departamentos`;
+            } else if (targetDates.length > 1) {
+              msg = `Actividad agregada en ${targetDates.length} fechas`;
+            }
+            showToast(msg, 'success');
           }
 
           saveEvents();
