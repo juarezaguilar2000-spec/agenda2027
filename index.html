@@ -2015,6 +2015,8 @@
             <button id="syncEnableNotifyBtn" class="btn btn-primary" type="button">Activar notificaciones</button>
             <button id="syncCheckRemindersBtn" class="btn btn-outline" type="button">Revisar recordatorios ahora</button>
             <button id="syncExportIcsBtn" class="btn btn-gold" type="button">Exportar todo a Calendario (.ics)</button>
+            <button id="toggleSoundBtn" class="btn btn-outline" type="button">Sonido: Activado</button>
+            <button id="testSoundBtn" class="btn btn-outline" type="button">Probar sonido</button>
           </div>
           <p id="notifyStatusLabel" style="margin:10px 0 0;font-size:0.78rem;color:var(--text-muted);"></p>
         </div>
@@ -3595,6 +3597,45 @@
         '0d': 0, '1d': 1, '3d': 3, '7d': 7, '14d': 14, '30d': 30, '60d': 60, '90d': 90
       };
       const NOTIFIED_KEY = 'agenda_el_porvenir_2027_notified';
+      const SOUND_KEY = 'agenda_el_porvenir_2027_sound';
+      let audioCtx = null;
+
+      function isSoundEnabled() {
+        try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; }
+      }
+
+      function setSoundEnabled(enabled) {
+        try { localStorage.setItem(SOUND_KEY, enabled ? 'on' : 'off'); } catch (e) {}
+        const btn = document.getElementById('toggleSoundBtn');
+        if (btn) btn.textContent = enabled ? 'Sonido: Activado' : 'Sonido: Silenciado';
+      }
+
+      function playNotificationSound(force) {
+        if (!force && !isSoundEnabled()) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          const now = audioCtx.currentTime;
+          const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 pleasant bell chime
+          notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.14);
+            gain.gain.setValueAtTime(0.001, now + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.48);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.14);
+            osc.stop(now + i * 0.14 + 0.5);
+          });
+        } catch (e) {}
+      }
 
       function getAvailableYears() {
         const set = new Set([2026, 2027, 2028, 2029, 2030, state.calYear]);
@@ -3706,9 +3747,29 @@
           return;
         }
         Notification.requestPermission().then(perm => {
-          updateNotifyStatus();
+          setSoundEnabled(isSoundEnabled());
+        document.getElementById('toggleSoundBtn').addEventListener('click', () => {
+          const next = !isSoundEnabled();
+          setSoundEnabled(next);
+          if (next) playNotificationSound(true);
+          showToast(next ? 'Sonido de alertas activado' : 'Sonido de alertas silenciado');
+        });
+        document.getElementById('testSoundBtn').addEventListener('click', () => {
+          playNotificationSound(true);
+          showToast('Reproduciendo sonido de notificación', 'success');
+        });
+        const unlockAudio = () => {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC && !audioCtx) audioCtx = new AC();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          } catch (e) {}
+        };
+        document.addEventListener('pointerdown', unlockAudio, { once: true });
+        updateNotifyStatus();
           if (perm === 'granted') {
-            showToast('Notificaciones activadas', 'success');
+            playNotificationSound(false);
+            showToast('Notificaciones y sonido activados', 'success');
             checkReminders(true);
           } else {
             showToast('Permiso no concedido; puedes usar el botón .ICS', 'error');
@@ -3736,9 +3797,13 @@
               const g = getGroup(ev.group);
               const when = diffDays === 0 ? 'hoy' : (diffDays === 1 ? 'mañana' : `en ${diffDays} días`);
               const body = `${ev.title} (${g.name}) es ${when} (${p.d} ${MONTHS_SHORT[p.m]} ${p.y}).`;
+              playNotificationSound(false);
+              if (navigator.vibrate) {
+                try { navigator.vibrate([160, 80, 160]); } catch (e) {}
+              }
               if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 try {
-                  new Notification(state.appConfig.title || 'Agenda local', { body });
+                  new Notification(state.appConfig.title || 'Agenda local', { body, silent: false });
                 } catch (e) {}
               } else {
                 showToast('Recordatorio: ' + body, 'success');
