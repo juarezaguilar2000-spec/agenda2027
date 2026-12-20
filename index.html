@@ -2016,6 +2016,14 @@
             <button id="syncCheckRemindersBtn" class="btn btn-outline" type="button">Revisar recordatorios ahora</button>
             <button id="syncExportIcsBtn" class="btn btn-gold" type="button">Exportar todo a Calendario (.ics)</button>
             <button id="toggleSoundBtn" class="btn btn-outline" type="button">Sonido: Activado</button>
+            <select id="soundToneSelect" class="select" style="flex:0 1 190px;" aria-label="Elegir tono de notificación">
+              <option value="campana">Tono: Campana suave</option>
+              <option value="arpa">Tono: Arpa celestial</option>
+              <option value="timbre">Tono: Timbre clásico</option>
+              <option value="melodia">Tono: Melodía alegre</option>
+              <option value="acorde">Tono: Acorde cálido</option>
+              <option value="alerta">Tono: Alerta doble</option>
+            </select>
             <button id="testSoundBtn" class="btn btn-outline" type="button">Probar sonido</button>
           </div>
           <p id="notifyStatusLabel" style="margin:10px 0 0;font-size:0.78rem;color:var(--text-muted);"></p>
@@ -3598,7 +3606,31 @@
       };
       const NOTIFIED_KEY = 'agenda_el_porvenir_2027_notified';
       const SOUND_KEY = 'agenda_el_porvenir_2027_sound';
+      const SOUND_TONE_KEY = 'agenda_el_porvenir_2027_sound_tone';
       let audioCtx = null;
+
+      const SOUND_TONES = {
+        campana: { type: 'sine', notes: [523.25, 659.25, 783.99], step: 0.14, dur: 0.5, vol: 0.18 },
+        arpa:    { type: 'sine', notes: [523.25, 659.25, 783.99, 1046.5], step: 0.1, dur: 0.6, vol: 0.16 },
+        timbre:  { type: 'triangle', notes: [659.25, 987.77], step: 0.16, dur: 0.42, vol: 0.18 },
+        melodia: { type: 'triangle', notes: [783.99, 880.0, 987.77, 1174.66], step: 0.11, dur: 0.36, vol: 0.15 },
+        acorde:  { type: 'sine', notes: [523.25, 659.25, 783.99], step: 0.0, dur: 0.9, vol: 0.12 },
+        alerta:  { type: 'sine', notes: [880.0, 880.0], step: 0.2, dur: 0.16, vol: 0.2 }
+      };
+
+      function getSoundTone() {
+        try {
+          const val = localStorage.getItem(SOUND_TONE_KEY) || 'campana';
+          return SOUND_TONES[val] ? val : 'campana';
+        } catch (e) { return 'campana'; }
+      }
+
+      function setSoundTone(tone) {
+        const key = SOUND_TONES[tone] ? tone : 'campana';
+        try { localStorage.setItem(SOUND_TONE_KEY, key); } catch (e) {}
+        const sel = document.getElementById('soundToneSelect');
+        if (sel) sel.value = key;
+      }
 
       function isSoundEnabled() {
         try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; }
@@ -3610,7 +3642,7 @@
         if (btn) btn.textContent = enabled ? 'Sonido: Activado' : 'Sonido: Silenciado';
       }
 
-      function playNotificationSound(force) {
+      function playNotificationSound(force, customTone) {
         if (!force && !isSoundEnabled()) return;
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -3619,20 +3651,21 @@
           if (audioCtx.state === 'suspended') {
             audioCtx.resume().catch(() => {});
           }
+          const preset = SOUND_TONES[customTone || getSoundTone()] || SOUND_TONES.campana;
           const now = audioCtx.currentTime;
-          const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 pleasant bell chime
-          notes.forEach((freq, i) => {
+          preset.notes.forEach((freq, i) => {
+            const start = now + i * preset.step;
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.14);
-            gain.gain.setValueAtTime(0.001, now + i * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.48);
+            osc.type = preset.type;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(preset.vol, start + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + preset.dur);
             osc.connect(gain);
             gain.connect(audioCtx.destination);
-            osc.start(now + i * 0.14);
-            osc.stop(now + i * 0.14 + 0.5);
+            osc.start(start);
+            osc.stop(start + preset.dur + 0.04);
           });
         } catch (e) {}
       }
@@ -3748,6 +3781,12 @@
         }
         Notification.requestPermission().then(perm => {
           setSoundEnabled(isSoundEnabled());
+        setSoundTone(getSoundTone());
+        document.getElementById('soundToneSelect').addEventListener('change', e => {
+          setSoundTone(e.target.value);
+          playNotificationSound(true, e.target.value);
+          showToast('Tono de notificación guardado', 'success');
+        });
         document.getElementById('toggleSoundBtn').addEventListener('click', () => {
           const next = !isSoundEnabled();
           setSoundEnabled(next);
